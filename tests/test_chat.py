@@ -155,3 +155,30 @@ class TestRatingAfterChat:
     def test_rating_reflects_entries(self, client, headers):
         first = chat(client, headers, "I am happy and proud").json()["rating"]
         assert first["entry_count"] == 1 and 0 <= first["score"] <= 100
+
+
+class TestMixedSignalNote:
+    """The reply model is told when the words and the face disagree (and by how much)."""
+
+    def test_disagreement_passes_a_mixed_signal_note(self, client, headers, stub, engine):
+        stub.face_emotion = "happy"
+        chat(client, headers, "I am so sad", image_base64="AAAA")
+        note = engine.last_kwargs["conflict_note"]
+        assert note.startswith("Mixed signal")
+        assert "sad" in note and "happy" in note
+
+    def test_agreement_passes_no_note(self, client, headers, stub, engine):
+        stub.face_emotion = "happy"
+        chat(client, headers, "I am happy", image_base64="AAAA")
+        assert engine.last_kwargs["conflict_note"] == ""
+
+    def test_text_only_passes_no_note(self, client, headers, engine):
+        chat(client, headers, "I am so sad")
+        assert engine.last_kwargs["conflict_note"] == ""
+
+    def test_follow_up_turn_also_receives_the_note(self, client, headers, stub, engine):
+        stub.face_emotion = "happy"
+        first = chat(client, headers, "I am so sad", image_base64="AAAA").json()
+        chat(client, headers, "still sad", conversation_id=first["conversation_id"], image_base64="AAAA")
+        assert engine.calls[-1] == "generate_reply"
+        assert engine.last_kwargs["conflict_note"].startswith("Mixed signal")

@@ -184,6 +184,26 @@ class ChatRequest(BaseModel):
     conversation_id: Optional[int] = None
     lang: Optional[str] = "en"
 
+def _mixed_read_note(text_result: dict, face_result, fusion_result: dict) -> str:
+    """When the words and the face disagree, tell the reply model so. Without this the reply was
+    written from the fused label alone, so a smiling photo on sad words produced "happy" next to a
+    reply that (correctly) followed the words, with no way for the model to acknowledge the mix.
+    Built only from labels and numbers, never from user text, so it is safe as operator text."""
+    if not face_result:
+        return ""
+    t_em, f_em = text_result.get("dominant_emotion"), face_result.get("emotion")
+    if not t_em or not f_em or t_em == f_em:
+        return ""
+    fused = fusion_result.get("all_scores") or {}
+    top = fusion_result.get("unified_emotion")
+    others = sorted((e for e in fused if e != top), key=lambda e: fused[e], reverse=True)
+    runner = f" with {others[0]} next at {fused[others[0]]:.0%}" if others else ""
+    return (f"Mixed signal: their words read as {t_em} ({text_result.get('confidence', 0):.0%}) but their face "
+            f"reads as {f_em} ({face_result.get('confidence', 0):.0%}); the combined read is {top} "
+            f"({fusion_result.get('unified_confidence', 0):.0%}){runner}. Lead with what they actually wrote. "
+            f"You may lightly acknowledge that their expression and their words don't quite match, "
+            f"but never claim to know which one is the real feeling.")
+
 @app.post("/chat")
 async def chat(req: ChatRequest, user_id: int = Depends(get_current_user_id)):
     if not req.message.strip():
@@ -217,6 +237,7 @@ async def chat(req: ChatRequest, user_id: int = Depends(get_current_user_id)):
     confidence = fusion_result["unified_confidence"]
     clinical_tone = text_result.get("clinical_tone")
     resolution_reason = fusion_result.get("resolution_reason", "text_only")
+    mixed_note = _mixed_read_note(text_result, face_result, fusion_result)
 
     crisis = assess_crisis(message_en, journal_entries)
 
@@ -244,7 +265,7 @@ async def chat(req: ChatRequest, user_id: int = Depends(get_current_user_id)):
     elif not prior_messages:
         response, persona_id = await response_engine.generate(
             emotion=emotion, confidence=confidence, user_text=message_en,
-            clinical_tone=clinical_tone, conflict_note=resolution_reason,
+            clinical_tone=clinical_tone, conflict_note=mixed_note,
             persona_id=persona_id, long_term_context=long_term_context, key_facts=key_facts,
         )
     else:
@@ -252,6 +273,7 @@ async def chat(req: ChatRequest, user_id: int = Depends(get_current_user_id)):
             history=history_for_llm, emotion=emotion, confidence=confidence,
             user_text=message_en, clinical_tone=clinical_tone,
             persona_id=persona_id, long_term_context=long_term_context, key_facts=key_facts,
+            conflict_note=mixed_note,
         )
 
     if conversation_row["persona_id"] is None:

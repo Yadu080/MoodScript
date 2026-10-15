@@ -155,6 +155,12 @@ class ResponseEngine:
             print(f"[Extract] ERROR: {type(e).__name__}: {e} — continuing without extracted facts")
             return ""
 
+    @staticmethod
+    def _mixed_block(conflict_note) -> str:
+        """Operator-written note (labels and numbers only) saying words and face disagree."""
+        note = (conflict_note or "").strip()
+        return f"\n{note}\n" if note.startswith("Mixed signal") else ""
+
     def _facts_block(self, key_facts: str) -> str:
         if not key_facts:
             return ""
@@ -189,7 +195,7 @@ class ResponseEngine:
 
 How to approach this response:
 {angle}
-
+{self._mixed_block(conflict_note)}
 Opening instruction (critical — follow this exactly):
 {opening}
 
@@ -249,7 +255,7 @@ Write your response as Aria. One person, one moment, one message. Make it feel c
             }
             return FALLBACKS.get(emotion, "Hey, whatever you're carrying today — I see you. What do you need right now?"), persona_id
 
-    async def generate_reply(self, history, emotion, confidence, user_text, clinical_tone, persona_id, long_term_context: str = "", key_facts: Optional[str] = None) -> str:
+    async def generate_reply(self, history, emotion, confidence, user_text, clinical_tone, persona_id, long_term_context: str = "", key_facts: Optional[str] = None, conflict_note: str = "") -> str:
         """Continuation turn — replies inside an ongoing chat, using real prior turns as
         context instead of the fresh-journal-entry framing used by generate().
 
@@ -272,7 +278,7 @@ the whole conversation.
 {_long_term_block(long_term_context)}
 Their latest message reads as: {emotion} ({confidence:.0%}). {clinical}
 How to approach this reply: {angle}
-{self._facts_block(key_facts)}
+{self._mixed_block(conflict_note)}{self._facts_block(key_facts)}
 {RULES}
 
 {UNTRUSTED_DATA_RULE}"""

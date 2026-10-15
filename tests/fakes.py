@@ -141,10 +141,12 @@ class FakeResponseEngine:
 
     async def generate(self, **kw):
         self.calls.append("generate")
+        self.last_kwargs = kw
         return "Aria first reply", 3
 
     async def generate_reply(self, **kw):
         self.calls.append("generate_reply")
+        self.last_kwargs = kw
         return "Aria follow-up reply"
 
     async def generate_crisis_reply(self, **kw):
