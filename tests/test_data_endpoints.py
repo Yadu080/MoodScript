@@ -151,3 +151,11 @@ def test_health_reports_status(client):
     r = client.get("/health")
     assert r.status_code == 200 and r.json()["status"] == "ok"
     assert r.json()["arbiter"] == "disabled"
+
+
+class TestTotalEntriesIsNotCappedByTheHistoryPage:
+    def test_rating_reports_the_exact_total_beyond_the_history_limit(self, client, headers):
+        for i in range(33):
+            client.post("/chat", headers=headers, json={"message": f"I am happy {i}"})
+        assert len(client.get("/history", headers=headers).json()) == 30      # the page is capped
+        assert client.get("/rating", headers=headers).json()["total_entries"] == 33

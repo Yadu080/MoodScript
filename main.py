@@ -381,7 +381,10 @@ async def history(user_id: int = Depends(get_current_user_id)):
 
 @app.get("/rating")
 async def rating(user_id: int = Depends(get_current_user_id)):
-    return compute_rating(db.get_user_journal_entries(user_id))
+    result = compute_rating(db.get_user_journal_entries(user_id))
+    # /history returns only the latest page, so the dashboard total comes from here.
+    result["total_entries"] = await asyncio.to_thread(db.count_user_entries, user_id)
+    return result
 
 # ---------- mood-arc soundtrack ----------
 

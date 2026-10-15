@@ -98,6 +98,10 @@ class FakeDB:
                 and m["conversation_id"] != exclude_conversation_id]
         return [dict(m) for m in sorted(rows, key=lambda m: m["id"], reverse=True)[:limit]]
 
+    def count_user_entries(self, user_id):
+        return sum(1 for m in self.messages
+                   if m["user_id"] == user_id and m["role"] == "user" and m["emotion"] is not None)
+
     # reflections
     def get_reflection(self, user_id, week_key):
         return self.reflections.get((user_id, week_key))

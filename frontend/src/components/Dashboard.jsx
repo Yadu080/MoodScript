@@ -108,6 +108,8 @@ export default function Dashboard({ lang = "en" }) {
   const pieData = Object.entries(emotionCounts).map(([name,value]) => ({ name, value }))
   const dominant = Object.entries(emotionCounts).sort((a,b)=>b[1]-a[1])[0]
   const latest = history[history.length-1]
+  // /history is a page of the latest 30; the exact total comes from /rating.
+  const totalEntries = rating?.total_entries ?? history.length
 
   const StatCard = ({ label, value, sub }) => (
     <div className="glass" style={{ borderRadius: 16, padding: '20px 22px' }}>
@@ -166,7 +168,7 @@ export default function Dashboard({ lang = "en" }) {
       {/* Heading */}
       <div style={{ paddingBottom: 8 }}>
         <h2 className="serif" style={{ fontSize: 36, fontWeight: 300, color: 'var(--text-primary)' }}>{t(lang, "moodHistory")}</h2>
-        <p className="mono" style={{ fontSize: 13, color: 'var(--text-muted)', letterSpacing: '0.06em', marginTop: 4 }}>{history.length} {t(lang, "entriesRecorded")}</p>
+        <p className="mono" style={{ fontSize: 13, color: 'var(--text-muted)', letterSpacing: '0.06em', marginTop: 4 }}>{totalEntries} {t(lang, "entriesRecorded")}{totalEntries > history.length && lang === "en" ? ` · charts show the latest ${history.length}` : ""}</p>
       </div>
 
       {/* Overall rating */}
@@ -264,7 +266,7 @@ export default function Dashboard({ lang = "en" }) {
 
       {/* Stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12 }}>
-        <StatCard label={t(lang, "totalEntries")} value={history.length} />
+        <StatCard label={t(lang, "totalEntries")} value={totalEntries} />
         <StatCard label={t(lang, "mostCommon")} value={`${EMOTION_EMOJI[dominant?.[0]]} ${t(lang, dominant?.[0])}`} sub={`${dominant?.[1]} ×`} />
         <StatCard label={t(lang, "latest")} value={`${EMOTION_EMOJI[latest?.emotion]} ${t(lang, latest?.emotion)}`} sub={new Date(latest?.timestamp).toLocaleDateString("en-IN", { month:'short', day:'numeric' })} />
       </div>

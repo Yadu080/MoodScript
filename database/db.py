@@ -261,6 +261,16 @@ class MoodDatabase:
             r["content"] = _decrypt(r["content"])
         return results
 
+    def count_user_entries(self, user_id: int) -> int:
+        """Exact number of logged journal entries (the same filter as get_user_journal_entries,
+        without its row limit), so the dashboard total is not capped by the history page size."""
+        conn = _connect()
+        c = conn.cursor()
+        c.execute("SELECT COUNT(*) AS n FROM messages WHERE user_id = %s AND role = 'user' AND emotion IS NOT NULL", (user_id,))
+        n = c.fetchone()["n"]
+        _release(conn)
+        return int(n)
+
     # ---------- reflections ----------
     def get_reflection(self, user_id: int, week_key: str):
         conn = _connect()
